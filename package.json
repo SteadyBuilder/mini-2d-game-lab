@@ -12,13 +12,26 @@
     "type": "git",
     "url": "git+https://github.com/SteadyBuilder/mini-2d-game-lab.git"
   },
-  "keywords": ["phaser", "phaser3", "vite", "gamedev", "2d-game", "sandbox", "vercel"],
+  "keywords": [
+    "phaser",
+    "phaser3",
+    "vite",
+    "gamedev",
+    "2d-game",
+    "sandbox",
+    "vercel"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "phaser": "^3.88.2"
+    "phaser": "^3.88.2",
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
+    "@types/topojson-client": "^3.1.5",
     "typescript": "^5.7.3",
     "vite": "^6.2.0"
   }

@@ -1,107 +1,61 @@
-import Phaser from 'phaser';
-import { SandboxScene } from './scenes/SandboxScene';
-import { NeonDodgerScene } from './scenes/NeonDodgerScene';
-import { GravityOrbitScene } from './scenes/GravityOrbitScene';
-import { NeonBreakerScene } from './scenes/NeonBreakerScene';
-import { ChronoRunnerScene } from './scenes/ChronoRunnerScene';
-import { ShadowCrawlerScene } from './scenes/ShadowCrawlerScene';
-import { CyberDaggerScene } from './scenes/CyberDaggerScene';
-import { NeonStackScene } from './scenes/NeonStackScene';
-import { BladeSlicerScene } from './scenes/BladeSlicerScene';
-import { GravityHookScene } from './scenes/GravityHookScene';
-import { ColorShiftScene } from './scenes/ColorShiftScene';
-import { PinballNeonScene } from './scenes/PinballNeonScene';
-import { BeatPulseScene } from './scenes/BeatPulseScene';
-import { MagneticMergeScene } from './scenes/MagneticMergeScene';
-import { NeonCarSandboxScene } from './scenes/NeonCarSandboxScene';
-
 import { PROJECTS } from './projects';
 import { ProjectMeta } from './types';
 import { sound } from './utils/audio';
+import type { CountryInfo, GlobeAppHandle } from './globe/types';
 
-// Phaser Game Instance
-let game: Phaser.Game | null = null;
+type AppViewMode = 'globe' | 'hub' | 'game';
+type PhaserRunnerModule = typeof import('./phaserRunner');
+
+let activeMode: AppViewMode = 'globe';
 let currentProject: ProjectMeta | null = null;
+let globeApp: GlobeAppHandle | null = null;
+let globeLoadingPromise: Promise<GlobeAppHandle | null> | null = null;
+let phaserRunner: PhaserRunnerModule | null = null;
+let bgParticlesRunning = false;
 
-// Phaser Game Config: 모바일 세로 화면 기준 (450 x 800, 9:16 비율)
-const config: Phaser.Types.Core.GameConfig = {
-  type: Phaser.AUTO,
-  parent: 'game-container',
-  backgroundColor: '#07090e',
-  scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: 450,
-    height: 800,
-  },
-  physics: {
-    default: 'arcade',
-    arcade: {
-      gravity: { x: 0, y: 0 },
-      debug: false,
-    },
-  },
-  input: {
-    activePointers: 3, // 모바일 멀티터치 지원 (양손 조작)
-  },
-  // 총 15종의 모바일 미니게임 씬 등록
-  scene: [
-    SandboxScene,
-    NeonCarSandboxScene,
-    NeonDodgerScene,
-    GravityOrbitScene,
-    NeonBreakerScene,
-    ChronoRunnerScene,
-    ShadowCrawlerScene,
-    CyberDaggerScene,
-    NeonStackScene,
-    BladeSlicerScene,
-    GravityHookScene,
-    ColorShiftScene,
-    PinballNeonScene,
-    BeatPulseScene,
-    MagneticMergeScene,
-  ],
-};
+// ================= Background Canvas Animation (Hub only) =================
+let bgRafId: number | null = null;
+let bgInitialized = false;
 
-// ================= Background Canvas Animation =================
-function initBackgroundParticles() {
-  const canvas = document.getElementById('bg-canvas') as HTMLCanvasElement;
+function startBackgroundParticles(): void {
+  if (bgParticlesRunning) return;
+  const canvas = document.getElementById('bg-canvas') as HTMLCanvasElement | null;
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  bgParticlesRunning = true;
   let width = (canvas.width = window.innerWidth);
   let height = (canvas.height = window.innerHeight);
 
-  window.addEventListener('resize', () => {
-    width = canvas.width = window.innerWidth;
-    height = canvas.height = window.innerHeight;
-  });
-
-  const particles: { x: number; y: number; r: number; vx: number; vy: number; alpha: number; color: string }[] = [];
-  const colors = ['#00f0ff', '#ff007f', '#00ff88', '#ffe600', '#a855f7'];
-
-  for (let i = 0; i < 40; i++) {
-    particles.push({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      r: Math.random() * 2 + 0.8,
-      vx: (Math.random() - 0.5) * 0.35,
-      vy: (Math.random() - 0.5) * 0.35,
-      alpha: Math.random() * 0.5 + 0.2,
-      color: colors[Math.floor(Math.random() * colors.length)],
+  if (!bgInitialized) {
+    bgInitialized = true;
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
     });
   }
 
-  function render() {
-    if (!ctx) return;
-    ctx.clearRect(0, 0, width, height);
+  const colors = ['#00f0ff', '#ff007f', '#00ff88', '#ffe600', '#a855f7'];
+  const particles = Array.from({ length: 40 }, () => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: Math.random() * 2 + 0.8,
+    vx: (Math.random() - 0.5) * 0.35,
+    vy: (Math.random() - 0.5) * 0.35,
+    alpha: Math.random() * 0.5 + 0.2,
+    color: colors[Math.floor(Math.random() * colors.length)],
+  }));
 
+  const render = () => {
+    if (!bgParticlesRunning) {
+      bgRafId = null;
+      return;
+    }
+    ctx.clearRect(0, 0, width, height);
     for (const p of particles) {
       p.x += p.vx;
       p.y += p.vy;
-
       if (p.x < 0) p.x = width;
       if (p.x > width) p.x = 0;
       if (p.y < 0) p.y = height;
@@ -115,14 +69,22 @@ function initBackgroundParticles() {
       ctx.fill();
       ctx.restore();
     }
-
-    requestAnimationFrame(render);
-  }
+    bgRafId = requestAnimationFrame(render);
+  };
 
   render();
 }
 
+function stopBackgroundParticles(): void {
+  bgParticlesRunning = false;
+  if (bgRafId !== null) {
+    cancelAnimationFrame(bgRafId);
+    bgRafId = null;
+  }
+}
+
 // ================= UI Elements =================
+const globeRoot = document.getElementById('globe-root') as HTMLElement;
 const hubOverlay = document.getElementById('hub-overlay') as HTMLElement;
 const gameNavbar = document.getElementById('game-navbar') as HTMLElement;
 const gameBottomHint = document.getElementById('game-bottom-hint') as HTMLElement;
@@ -140,8 +102,83 @@ const playableCount = document.getElementById('playable-count') as HTMLElement;
 let selectedCategory = 'all';
 let searchQuery = '';
 
-// ================= Card Rendering =================
-function renderProjectCards() {
+// ================= 3D Globe Lazy Loader & Switching =================
+async function ensureGlobeApp(initialCountryIso2?: string): Promise<GlobeAppHandle | null> {
+  if (globeApp) return globeApp;
+  if (!globeRoot) return null;
+  if (globeLoadingPromise) return globeLoadingPromise;
+
+  globeLoadingPromise = import('./globe')
+    .then(({ mountGlobeApp }) => {
+      globeApp = mountGlobeApp({
+        container: globeRoot,
+        initialCountryIso2,
+        onOpenMiniGames: () => showMiniGameHub(),
+        onCountryChange: (country: CountryInfo | null) => {
+          if (activeMode !== 'globe') return;
+          if (country) {
+            history.replaceState(null, '', `#country=${country.iso2}`);
+          } else if (window.location.hash.startsWith('#country=')) {
+            history.replaceState(null, '', window.location.pathname);
+          }
+        },
+      });
+      return globeApp;
+    })
+    .catch((err) => {
+      console.error('Failed to mount 3D Globe:', err);
+      globeLoadingPromise = null;
+      return null;
+    });
+
+  return globeLoadingPromise;
+}
+
+async function showGlobeView(initialCountryIso2?: string): Promise<void> {
+  if (currentProject && phaserRunner) {
+    phaserRunner.stopPhaserScene(currentProject.sceneKey);
+    currentProject = null;
+  }
+
+  activeMode = 'globe';
+  stopBackgroundParticles();
+  hubOverlay.classList.add('hidden');
+  gameNavbar.classList.remove('active');
+  if (gameBottomHint) gameBottomHint.style.opacity = '0';
+  globeRoot.classList.remove('hidden');
+
+  const app = await ensureGlobeApp(initialCountryIso2);
+  if (app) {
+    app.resume();
+    if (initialCountryIso2) {
+      app.focusCountryByIso2(initialCountryIso2);
+    }
+  }
+
+  if (!initialCountryIso2 && window.location.hash) {
+    history.replaceState(null, '', window.location.pathname);
+  }
+}
+
+function showMiniGameHub(): void {
+  if (currentProject && phaserRunner) {
+    phaserRunner.stopPhaserScene(currentProject.sceneKey);
+    currentProject = null;
+  }
+
+  activeMode = 'hub';
+  globeApp?.pause();
+  globeRoot.classList.add('hidden');
+  hubOverlay.classList.remove('hidden');
+  gameNavbar.classList.remove('active');
+  if (gameBottomHint) gameBottomHint.style.opacity = '0';
+  startBackgroundParticles();
+
+  history.replaceState(null, '', '#hub');
+}
+
+// ================= Hub Card Rendering =================
+function renderProjectCards(): void {
   if (!projectsGrid) return;
   projectsGrid.innerHTML = '';
 
@@ -226,7 +263,7 @@ function renderProjectCards() {
     if (isReady) {
       card.addEventListener('click', () => {
         sound.playTap();
-        launchProject(proj);
+        void launchProject(proj);
       });
     }
 
@@ -234,27 +271,21 @@ function renderProjectCards() {
   });
 }
 
-// ================= Launch & Navigation Logic =================
-function launchProject(project: ProjectMeta) {
+// ================= Phaser Game Launch & Controls =================
+async function launchProject(project: ProjectMeta): Promise<void> {
   if (!project.sceneKey) return;
   currentProject = project;
+  activeMode = 'game';
 
-  // Initialize Phaser Game instance on first launch
-  if (!game) {
-    game = new Phaser.Game(config);
+  globeApp?.pause();
+  globeRoot.classList.add('hidden');
+  stopBackgroundParticles();
+
+  if (!phaserRunner) {
+    phaserRunner = await import('./phaserRunner');
   }
+  phaserRunner.startPhaserScene(project.sceneKey);
 
-  // Stop currently running scenes if any
-  game.scene.scenes.forEach((s) => {
-    if (s.scene.isActive()) {
-      s.scene.stop();
-    }
-  });
-
-  // Start selected scene
-  game.scene.start(project.sceneKey);
-
-  // Update In-Game Navbar
   if (navGameIcon) navGameIcon.textContent = project.icon;
   if (navGameName) navGameName.textContent = project.title.split(':')[0].trim();
   if (navGameBadge) {
@@ -263,7 +294,6 @@ function launchProject(project: ProjectMeta) {
     navGameBadge.style.background = `${project.accentColor}25`;
   }
 
-  // Update Bottom Hint
   if (hintBadge && hintText && gameBottomHint) {
     hintBadge.textContent = project.title.split(':')[0].trim();
     hintBadge.style.background = project.accentColor;
@@ -272,58 +302,35 @@ function launchProject(project: ProjectMeta) {
     gameBottomHint.style.opacity = '1';
   }
 
-  // Transition UI
   hubOverlay.classList.add('hidden');
   gameNavbar.classList.add('active');
-
-  // Sync URL hash
   window.location.hash = `project=${project.id}`;
 }
 
-function returnToHub() {
+function returnToHub(): void {
   sound.playTap();
-  if (game && currentProject) {
-    const activeScene = game.scene.getScene(currentProject.sceneKey);
-    if (activeScene && activeScene.scene.isActive()) {
-      activeScene.scene.stop();
-    }
-  }
+  showMiniGameHub();
+}
 
-  currentProject = null;
-  hubOverlay.classList.remove('hidden');
-  gameNavbar.classList.remove('active');
-  if (gameBottomHint) {
-    gameBottomHint.style.opacity = '0';
-  }
-
-  if (window.location.hash) {
-    history.pushState(null, '', window.location.pathname);
+function restartCurrentProject(): void {
+  sound.playTap();
+  if (phaserRunner && currentProject) {
+    phaserRunner.restartPhaserScene(currentProject.sceneKey);
   }
 }
 
-function restartCurrentProject() {
-  sound.playTap();
-  if (game && currentProject) {
-    const activeScene = game.scene.getScene(currentProject.sceneKey);
-    if (activeScene) {
-      activeScene.scene.restart();
-    }
-  }
-}
-
-function toggleAudio() {
+function toggleAudio(): void {
   const isMuted = sound.toggleMute();
   updateSoundButtonIcons(isMuted);
 }
 
-function updateSoundButtonIcons(isMuted: boolean) {
-  const soundBtns = document.querySelectorAll('.btn-sound-toggle');
-  soundBtns.forEach((btn) => {
+function updateSoundButtonIcons(isMuted: boolean): void {
+  document.querySelectorAll('.btn-sound-toggle').forEach((btn) => {
     btn.textContent = isMuted ? '🔇' : '🔊';
   });
 }
 
-function toggleFullscreen() {
+function toggleFullscreen(): void {
   sound.playTap();
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen().catch(() => {});
@@ -332,13 +339,11 @@ function toggleFullscreen() {
   }
 }
 
-// ================= Event Listeners =================
+// ================= Initialization & Routing =================
 window.addEventListener('load', () => {
-  initBackgroundParticles();
   renderProjectCards();
   updateSoundButtonIcons(sound.isMuted);
 
-  // Search input
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       searchQuery = (e.target as HTMLInputElement).value;
@@ -346,7 +351,6 @@ window.addEventListener('load', () => {
     });
   }
 
-  // Category filters
   if (categoryFilters) {
     categoryFilters.querySelectorAll('.category-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -359,43 +363,42 @@ window.addEventListener('load', () => {
     });
   }
 
-  // Back to Hub buttons
-  const backBtn = document.getElementById('btn-back-to-hub');
-  if (backBtn) {
-    backBtn.addEventListener('click', returnToHub);
-  }
+  document.getElementById('btn-back-to-hub')?.addEventListener('click', returnToHub);
+  document.getElementById('btn-restart')?.addEventListener('click', restartCurrentProject);
+  document.getElementById('hub-btn-globe')?.addEventListener('click', () => {
+    sound.playTap();
+    void showGlobeView();
+  });
 
-  // Restart button
-  const restartBtn = document.getElementById('btn-restart');
-  if (restartBtn) {
-    restartBtn.addEventListener('click', restartCurrentProject);
-  }
-
-  // Sound toggle buttons
   document.querySelectorAll('.btn-sound-toggle').forEach((btn) => {
     btn.addEventListener('click', toggleAudio);
   });
 
-  // Fullscreen buttons
-  const fsBtn = document.getElementById('btn-fullscreen');
-  const hubFsBtn = document.getElementById('hub-btn-fullscreen');
-  if (fsBtn) fsBtn.addEventListener('click', toggleFullscreen);
-  if (hubFsBtn) hubFsBtn.addEventListener('click', toggleFullscreen);
+  document.getElementById('btn-fullscreen')?.addEventListener('click', toggleFullscreen);
+  document.getElementById('hub-btn-fullscreen')?.addEventListener('click', toggleFullscreen);
 
-  // Global Keyboard Navigation
   window.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && currentProject) {
+    if (e.key === 'Escape' && activeMode === 'game' && currentProject) {
       returnToHub();
     }
   });
 
-  // URL Hash routing on load
+  // Route based on initial URL hash (default: 3D World Globe)
   const hash = window.location.hash;
   if (hash.startsWith('#project=')) {
     const projId = hash.replace('#project=', '');
     const found = PROJECTS.find((p) => p.id === projId && p.status === 'ready');
     if (found) {
-      launchProject(found);
+      void launchProject(found);
+      return;
     }
   }
+
+  if (hash === '#hub') {
+    showMiniGameHub();
+    return;
+  }
+
+  const countryIso = hash.startsWith('#country=') ? hash.replace('#country=', '') : undefined;
+  void showGlobeView(countryIso);
 });

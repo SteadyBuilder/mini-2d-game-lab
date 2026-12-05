@@ -1,0 +1,827 @@
+/* ================= 3D WORLD GLOBE — CARTOGRAPHIC OBSERVATORY ================= */
+
+#globe-root {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, #0c1b33 0%, #050b16 68%, #02050b 100%);
+  color: #f1f5f9;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  opacity: 1;
+  transition: opacity 0.28s ease;
+}
+
+#globe-root.hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.globe-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.globe-stage canvas {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: initial !important;
+}
+
+/* ---------- Top Floating Header ---------- */
+.globe-topbar {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 16px;
+  right: 16px;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.globe-brand-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(8, 16, 30, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(203, 224, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  flex-shrink: 0;
+}
+
+.globe-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  background: linear-gradient(145deg, #1b4d7e, #0f2c4d);
+  border: 1px solid rgba(125, 211, 252, 0.25);
+}
+
+.globe-brand-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.globe-brand-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.globe-brand-sub {
+  font-size: 11px;
+  color: #93adc9;
+  font-weight: 500;
+}
+
+.globe-topbar-center {
+  pointer-events: auto;
+  position: relative;
+  flex: 1;
+  max-width: 420px;
+}
+
+.globe-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 14px;
+  border-radius: 14px;
+  background: rgba(8, 16, 30, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(203, 224, 255, 0.16);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.globe-search-wrap:focus-within {
+  border-color: rgba(125, 211, 252, 0.55);
+  background: rgba(10, 21, 39, 0.94);
+}
+
+.globe-search-icon {
+  font-size: 14px;
+  color: #8ba8c7;
+  flex-shrink: 0;
+}
+
+.globe-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 14px;
+  font-family: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.globe-search-input::placeholder {
+  color: #7c97b5;
+}
+
+.globe-search-clear {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.globe-search-clear.visible {
+  display: inline-flex;
+}
+
+.globe-search-results {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  max-height: 310px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: rgba(8, 16, 30, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(203, 224, 255, 0.16);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  padding: 6px;
+  display: none;
+}
+
+.globe-search-results.open {
+  display: block;
+}
+
+.globe-search-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #f1f5f9;
+  padding: 9px 10px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.globe-search-item:hover,
+.globe-search-item:focus-visible {
+  background: rgba(125, 211, 252, 0.14);
+  outline: none;
+}
+
+.globe-search-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.globe-search-flag {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.globe-search-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.globe-search-ko {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.globe-search-en {
+  font-size: 11px;
+  color: #8ba8c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.globe-search-cap {
+  font-size: 12px;
+  font-weight: 500;
+  color: #f5c962;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.globe-search-empty {
+  padding: 18px 12px;
+  text-align: center;
+  color: #8ba8c7;
+  font-size: 13px;
+}
+
+.globe-topbar-actions {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.globe-hub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(203, 224, 255, 0.16);
+  background: rgba(8, 16, 30, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.globe-hub-btn:hover {
+  background: rgba(20, 36, 62, 0.92);
+  border-color: rgba(125, 211, 252, 0.35);
+}
+
+.globe-hub-btn:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Continent Filter Strip ---------- */
+.globe-continent-bar {
+  position: fixed;
+  top: calc(68px + env(safe-area-inset-top, 0px));
+  left: 16px;
+  right: 16px;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.globe-continent-pills {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(8, 16, 30, 0.68);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(203, 224, 255, 0.11);
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: none;
+}
+
+.globe-continent-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.globe-continent-pill {
+  border: none;
+  background: transparent;
+  color: #9cb5cf;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.globe-continent-pill:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.globe-continent-pill.active {
+  background: #e2efff;
+  color: #091525;
+}
+
+/* ---------- Country & Capital Info Card ---------- */
+.globe-info-card {
+  position: fixed;
+  left: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: 344px;
+  max-width: calc(100vw - 32px);
+  z-index: 76;
+  border-radius: 18px;
+  background: rgba(8, 17, 32, 0.86);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(203, 224, 255, 0.16);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  padding: 18px 18px 16px;
+  transform: translateY(18px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease;
+}
+
+.globe-info-card.visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.globe-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.globe-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.globe-card-flag {
+  font-size: 38px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.globe-card-titles {
+  min-width: 0;
+}
+
+.globe-card-name-ko {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.globe-card-name-en {
+  font-size: 12.5px;
+  color: #93adc9;
+  margin-top: 2px;
+}
+
+.globe-card-close {
+  border: 1px solid rgba(203, 224, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.globe-card-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.globe-capital-box {
+  padding: 13px 14px;
+  border-radius: 13px;
+  background: rgba(245, 185, 66, 0.09);
+  border: 1px solid rgba(245, 185, 66, 0.24);
+  margin-bottom: 12px;
+}
+
+.globe-capital-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f5c962;
+  margin-bottom: 4px;
+}
+
+.globe-capital-ko {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff8e6;
+  line-height: 1.25;
+}
+
+.globe-capital-en {
+  font-size: 12.5px;
+  color: #c8d6e5;
+  margin-top: 2px;
+}
+
+.globe-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #93adc9;
+  margin-bottom: 14px;
+  padding: 0 2px;
+}
+
+.globe-meta-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #d6e4f2;
+}
+
+.globe-meta-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.globe-meta-coords {
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  color: #8ba8c7;
+}
+
+.globe-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.globe-card-btn {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(203, 224, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.globe-card-btn:hover {
+  background: rgba(125, 211, 252, 0.16);
+  border-color: rgba(125, 211, 252, 0.38);
+}
+
+/* ---------- Floating Empty Guide Pill ---------- */
+.globe-guide-pill {
+  position: fixed;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 68;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(8, 16, 30, 0.74);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(203, 224, 255, 0.13);
+  color: #bfd4ea;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.globe-guide-pill.hidden {
+  opacity: 0;
+}
+
+/* ---------- Bottom-Right Utility Controls ---------- */
+.globe-controls-dock {
+  position: fixed;
+  right: 18px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.globe-dock-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(203, 224, 255, 0.16);
+  background: rgba(8, 16, 30, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #d6e4f2;
+  font-size: 17px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.globe-dock-btn:hover {
+  background: rgba(22, 41, 70, 0.92);
+  border-color: rgba(125, 211, 252, 0.4);
+}
+
+.globe-dock-btn.active {
+  background: rgba(125, 211, 252, 0.2);
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #f8fafc;
+}
+
+.globe-dock-btn:active {
+  transform: scale(0.95);
+}
+
+/* ---------- Collapsible Country Directory Drawer ---------- */
+.globe-directory {
+  position: fixed;
+  top: calc(118px + env(safe-area-inset-top, 0px));
+  right: 18px;
+  bottom: calc(210px + env(safe-area-inset-bottom, 0px));
+  width: 300px;
+  z-index: 74;
+  border-radius: 16px;
+  background: rgba(8, 16, 30, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(203, 224, 255, 0.15);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+}
+
+.globe-directory.open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.globe-directory-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(203, 224, 255, 0.1);
+}
+
+.globe-directory-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.globe-directory-count {
+  font-size: 11px;
+  color: #8ba8c7;
+  font-family: 'Fira Code', monospace;
+}
+
+.globe-directory-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.globe-directory-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: background-color 0.14s ease;
+}
+
+.globe-directory-item:hover {
+  background: rgba(125, 211, 252, 0.12);
+}
+
+.globe-directory-item.selected {
+  background: rgba(245, 185, 66, 0.16);
+}
+
+/* ---------- 3D Tracked Pin Label & Hover Tooltip ---------- */
+.globe-pin-label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 69;
+  pointer-events: none;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(8, 17, 32, 0.9);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.globe-pin-label-cap {
+  color: #f5c962;
+  font-weight: 600;
+}
+
+.globe-hover-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 71;
+  pointer-events: none;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: rgba(8, 17, 32, 0.9);
+  border: 1px solid rgba(203, 224, 255, 0.18);
+  font-size: 12px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+/* ---------- Hub Return Button inside Mini-Game Hub ---------- */
+.btn-hub-globe {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(14, 54, 94, 0.55);
+  color: #e0f2fe;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-hub-globe:hover {
+  background: rgba(24, 78, 133, 0.8);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+/* ---------- Mobile Responsive Refinements ---------- */
+@media (max-width: 720px) {
+  .globe-topbar {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: 10px;
+    gap: 8px;
+  }
+
+  .globe-brand-pill {
+    padding: 6px 10px;
+    gap: 7px;
+  }
+
+  .globe-brand-copy {
+    display: none;
+  }
+
+  .globe-search-wrap {
+    height: 40px;
+    padding: 0 10px;
+  }
+
+  .globe-search-input {
+    font-size: 13px;
+  }
+
+  .globe-hub-btn {
+    height: 40px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .globe-hub-btn-text {
+    display: none;
+  }
+
+  .globe-continent-bar {
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: 10px;
+  }
+
+  .globe-info-card {
+    left: 12px;
+    right: 68px;
+    width: auto;
+    max-width: none;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 14px 12px;
+  }
+
+  .globe-card-flag {
+    font-size: 32px;
+  }
+
+  .globe-card-name-ko {
+    font-size: 17.5px;
+  }
+
+  .globe-capital-ko {
+    font-size: 16px;
+  }
+
+  .globe-controls-dock {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .globe-dock-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .globe-directory {
+    top: calc(108px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    z-index: 80;
+  }
+
+  .globe-guide-pill {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    font-size: 11.5px;
+    padding: 7px 13px;
+    max-width: calc(100vw - 88px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

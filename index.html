@@ -6,8 +6,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#07090e" />
-    <title>Mini 2D Game Lab - Mobile First Prototyping</title>
+    <meta name="theme-color" content="#050b16" />
+    <meta name="description" content="Three.js 기반 인터랙티브 3D 세계 지구본으로 전 세계 196개국의 나라와 수도 정보를 탐색하고, 15종 모바일 미니게임도 함께 즐길 수 있는 웹 앱입니다." />
+    <title>세계 지구본 · World Globe Atlas</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -164,6 +165,31 @@
         background: rgba(0, 240, 255, 0.25);
         border-color: var(--accent-cyan);
         color: var(--accent-cyan);
+        transform: scale(0.97);
+      }
+
+      .btn-hub-globe {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 12px;
+        border-radius: 9px;
+        border: 1px solid rgba(125, 211, 252, 0.35);
+        background: rgba(14, 54, 94, 0.6);
+        color: #e0f2fe;
+        font-size: 12.5px;
+        font-weight: 700;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+        white-space: nowrap;
+      }
+      .btn-hub-globe:hover {
+        background: rgba(24, 78, 133, 0.85);
+        border-color: rgba(125, 211, 252, 0.65);
+      }
+      .btn-hub-globe:active {
         transform: scale(0.97);
       }
 
@@ -720,8 +746,11 @@
       <span id="hint-text">터치 & 드래그 조작</span>
     </div>
 
+    <!-- 3D World Globe Container (Default View) -->
+    <div id="globe-root"></div>
+
     <!-- ================= HUB / LAUNCHER UI OVERLAY ================= -->
-    <div id="hub-overlay">
+    <div id="hub-overlay" class="hidden">
       <!-- Header -->
       <header class="hub-header">
         <div class="brand">
@@ -732,12 +761,15 @@
           </div>
         </div>
         <div class="header-actions">
+          <button type="button" class="btn-hub-globe" id="hub-btn-globe" title="3D 세계 지구본으로 돌아가기">
+            <span>🌍 3D 지구본</span>
+          </button>
           <button class="nav-icon-btn btn-sound-toggle" title="사운드 켜기/끄기">
             🔊
           </button>
           <div class="stats-chip">
             <span class="stats-dot"></span>
-            <span id="playable-count">14 Playable Games</span>
+            <span id="playable-count">15 Playable Games</span>
           </div>
           <button class="nav-icon-btn" id="hub-btn-fullscreen" title="전체화면 모드">
             ⛶
