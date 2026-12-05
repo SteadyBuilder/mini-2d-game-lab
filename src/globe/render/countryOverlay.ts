@@ -36,10 +36,10 @@ export function createCountryOverlay(
   pinMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
   const pinDummy = new THREE.Object3D();
-  const colorActive = new THREE.Color('#fbbf24');
-  const colorMuted = new THREE.Color('#476582');
-  const colorSelected = new THREE.Color('#fef08a');
-  const colorHovered = new THREE.Color('#38bdf8');
+  const colorActive = new THREE.Color('#e0a83a');
+  const colorMuted = new THREE.Color('#5a6270');
+  const colorSelected = new THREE.Color('#f7e3a1');
+  const colorHovered = new THREE.Color('#ededef');
 
   const pinPositions = ALL_COUNTRIES.map((c) =>
     latLonToVector3(c.lat, c.lon, earthRadius * PIN_RADIUS)
@@ -52,9 +52,9 @@ export function createCountryOverlay(
   let selectedBorderLines: THREE.LineSegments | null = null;
   let lastSelectedIso: string | null = null;
   const borderMat = new THREE.LineBasicMaterial({
-    color: 0xfde047,
+    color: 0xe8b94f,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.92,
   });
 
   function updateSelectedGeometry(selected: CountryInfo | null): void {

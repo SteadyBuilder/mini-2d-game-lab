@@ -1,87 +1,33 @@
+import './styles/app.css';
 import { PROJECTS } from './projects';
 import { ProjectMeta } from './types';
+import { getProjectIconName, iconSvg } from './ui/icons';
 import { sound } from './utils/audio';
 import type { CountryInfo, GlobeAppHandle } from './globe/types';
 
 type AppViewMode = 'globe' | 'hub' | 'game';
 type PhaserRunnerModule = typeof import('./phaserRunner');
 
+const CATEGORY_LABELS: Record<ProjectMeta['category'], string> = {
+  arcade: '아케이드',
+  physics: '물리',
+  rhythm: '리듬',
+  puzzle: '퍼즐',
+  sandbox: '샌드박스',
+};
+
+const DIFFICULTY_LABELS: Record<ProjectMeta['difficulty'], string> = {
+  Easy: '쉬움',
+  Medium: '보통',
+  Hard: '어려움',
+  Sandbox: '자유',
+};
+
 let activeMode: AppViewMode = 'globe';
 let currentProject: ProjectMeta | null = null;
 let globeApp: GlobeAppHandle | null = null;
 let globeLoadingPromise: Promise<GlobeAppHandle | null> | null = null;
 let phaserRunner: PhaserRunnerModule | null = null;
-let bgParticlesRunning = false;
-
-// ================= Background Canvas Animation (Hub only) =================
-let bgRafId: number | null = null;
-let bgInitialized = false;
-
-function startBackgroundParticles(): void {
-  if (bgParticlesRunning) return;
-  const canvas = document.getElementById('bg-canvas') as HTMLCanvasElement | null;
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  bgParticlesRunning = true;
-  let width = (canvas.width = window.innerWidth);
-  let height = (canvas.height = window.innerHeight);
-
-  if (!bgInitialized) {
-    bgInitialized = true;
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    });
-  }
-
-  const colors = ['#00f0ff', '#ff007f', '#00ff88', '#ffe600', '#a855f7'];
-  const particles = Array.from({ length: 40 }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    r: Math.random() * 2 + 0.8,
-    vx: (Math.random() - 0.5) * 0.35,
-    vy: (Math.random() - 0.5) * 0.35,
-    alpha: Math.random() * 0.5 + 0.2,
-    color: colors[Math.floor(Math.random() * colors.length)],
-  }));
-
-  const render = () => {
-    if (!bgParticlesRunning) {
-      bgRafId = null;
-      return;
-    }
-    ctx.clearRect(0, 0, width, height);
-    for (const p of particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.x < 0) p.x = width;
-      if (p.x > width) p.x = 0;
-      if (p.y < 0) p.y = height;
-      if (p.y > height) p.y = 0;
-
-      ctx.save();
-      ctx.globalAlpha = p.alpha;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    bgRafId = requestAnimationFrame(render);
-  };
-
-  render();
-}
-
-function stopBackgroundParticles(): void {
-  bgParticlesRunning = false;
-  if (bgRafId !== null) {
-    cancelAnimationFrame(bgRafId);
-    bgRafId = null;
-  }
-}
 
 // ================= UI Elements =================
 const globeRoot = document.getElementById('globe-root') as HTMLElement;
@@ -101,6 +47,20 @@ const playableCount = document.getElementById('playable-count') as HTMLElement;
 
 let selectedCategory = 'all';
 let searchQuery = '';
+
+function hydrateShellIcons(): void {
+  const setIcon = (id: string, html: string) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  };
+  setIcon('nav-back-icon', iconSvg('arrowLeft', 16));
+  setIcon('btn-restart', iconSvg('rotateCcw', 16));
+  setIcon('btn-fullscreen', iconSvg('maximize', 16));
+  setIcon('hub-brand-icon', iconSvg('gamepad', 18));
+  setIcon('hub-globe-icon', iconSvg('globe', 16));
+  setIcon('hub-btn-fullscreen', iconSvg('maximize', 16));
+  setIcon('hub-search-icon', iconSvg('search', 16));
+}
 
 // ================= 3D Globe Lazy Loader & Switching =================
 async function ensureGlobeApp(initialCountryIso2?: string): Promise<GlobeAppHandle | null> {
@@ -141,7 +101,6 @@ async function showGlobeView(initialCountryIso2?: string): Promise<void> {
   }
 
   activeMode = 'globe';
-  stopBackgroundParticles();
   hubOverlay.classList.add('hidden');
   gameNavbar.classList.remove('active');
   if (gameBottomHint) gameBottomHint.style.opacity = '0';
@@ -172,7 +131,6 @@ function showMiniGameHub(): void {
   hubOverlay.classList.remove('hidden');
   gameNavbar.classList.remove('active');
   if (gameBottomHint) gameBottomHint.style.opacity = '0';
-  startBackgroundParticles();
 
   history.replaceState(null, '', '#hub');
 }
@@ -195,68 +153,57 @@ function renderProjectCards(): void {
   });
 
   if (playableCount) {
-    playableCount.textContent = `${PROJECTS.filter((p) => p.status === 'ready').length} Playable Games`;
+    const total = PROJECTS.filter((p) => p.status === 'ready').length;
+    playableCount.textContent =
+      filtered.length === total ? `${total}개 게임` : `${filtered.length} / ${total}개 게임`;
   }
 
   if (filtered.length === 0) {
-    projectsGrid.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; color: #64748b;">
-        <div style="font-size: 36px; margin-bottom: 10px;">🔍</div>
-        <div style="font-size: 15px; font-weight: 600; color: #94a3b8;">일치하는 모바일 미니게임이 없습니다.</div>
-        <div style="font-size: 13px; margin-top: 4px;">다른 검색어나 카테고리 탭을 선택해 보세요.</div>
-      </div>
-    `;
+    projectsGrid.innerHTML =
+      '<div class="hub-empty">일치하는 미니게임이 없습니다. 다른 검색어나 카테고리를 선택해 보세요.</div>';
     return;
   }
 
   filtered.forEach((proj) => {
-    const card = document.createElement('div');
+    const card = document.createElement('article');
     card.className = 'project-card';
-    card.style.setProperty('--card-accent', proj.accentColor);
-    card.style.setProperty('--card-glow', proj.accentGlow);
-
     const isReady = proj.status === 'ready';
+    const iconName = getProjectIconName(proj.id);
 
     card.innerHTML = `
-      <div class="card-banner">
-        <div class="card-banner-pattern"></div>
-        <div class="card-banner-glow" style="background: ${proj.accentColor};"></div>
-        <div class="card-top-badges">
-          <span class="card-badge" style="background: ${proj.badgeColor || proj.accentColor}25; color: ${proj.badgeColor || proj.accentColor}; border: 1px solid ${proj.badgeColor || proj.accentColor}50;">
-            ${proj.badge || proj.category.toUpperCase()}
-          </span>
-          <span class="card-difficulty">DIFF: ${proj.difficulty}</span>
+      <div class="card-meta-row">
+        <div class="card-meta-left">
+          <span class="card-icon-box">${iconSvg(iconName, 16)}</span>
+          <span>${CATEGORY_LABELS[proj.category]}</span>
         </div>
-        <div class="card-icon">${proj.icon}</div>
+        <span class="card-difficulty">${DIFFICULTY_LABELS[proj.difficulty]}</span>
       </div>
 
-      <div class="card-body">
-        <h3 class="card-title">${proj.title}</h3>
+      <div class="card-heading">
+        <h2 class="card-title">${proj.title}</h2>
         <div class="card-subtitle">${proj.subtitle}</div>
-        <p class="card-desc">${proj.description}</p>
+      </div>
 
-        <div class="card-tags">
-          ${proj.tags.map((tag) => `<span class="tag-pill">#${tag}</span>`).join('')}
-        </div>
+      <p class="card-desc">${proj.description}</p>
 
-        <div class="card-controls">
-          ${proj.controls
-            .map(
-              (c) => `
-            <div class="control-row">
-              <span class="control-key">${c.key}</span>
-              <span class="control-action">${c.action}</span>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
+      <div class="card-controls">
+        ${proj.controls
+          .map(
+            (c) => `
+          <div class="control-row">
+            <span class="control-key">${c.key}</span>
+            <span class="control-action">${c.action}</span>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
 
-        <div class="card-footer">
-          <button class="btn-launch ${!isReady ? 'disabled' : ''}">
-            <span>${isReady ? '플레이 시작 🚀' : '준비 중 (WIP) ⏳'}</span>
-          </button>
-        </div>
+      <div class="card-footer">
+        <button type="button" class="btn-launch ${!isReady ? 'disabled' : ''}">
+          ${iconSvg('play', 14)}
+          <span>${isReady ? '플레이' : '준비 중'}</span>
+        </button>
       </div>
     `;
 
@@ -279,26 +226,19 @@ async function launchProject(project: ProjectMeta): Promise<void> {
 
   globeApp?.pause();
   globeRoot.classList.add('hidden');
-  stopBackgroundParticles();
 
   if (!phaserRunner) {
     phaserRunner = await import('./phaserRunner');
   }
   phaserRunner.startPhaserScene(project.sceneKey);
 
-  if (navGameIcon) navGameIcon.textContent = project.icon;
-  if (navGameName) navGameName.textContent = project.title.split(':')[0].trim();
-  if (navGameBadge) {
-    navGameBadge.textContent = project.category.toUpperCase();
-    navGameBadge.style.color = project.accentColor;
-    navGameBadge.style.background = `${project.accentColor}25`;
-  }
+  if (navGameIcon) navGameIcon.innerHTML = iconSvg(getProjectIconName(project.id), 16);
+  if (navGameName) navGameName.textContent = project.title;
+  if (navGameBadge) navGameBadge.textContent = CATEGORY_LABELS[project.category];
 
   if (hintBadge && hintText && gameBottomHint) {
-    hintBadge.textContent = project.title.split(':')[0].trim();
-    hintBadge.style.background = project.accentColor;
-    hintBadge.style.color = '#000';
-    hintText.textContent = project.controls.map((c) => `${c.key}: ${c.action}`).join('  |  ');
+    hintBadge.textContent = project.title;
+    hintText.textContent = project.controls.map((c) => `${c.key}: ${c.action}`).join(' · ');
     gameBottomHint.style.opacity = '1';
   }
 
@@ -325,8 +265,9 @@ function toggleAudio(): void {
 }
 
 function updateSoundButtonIcons(isMuted: boolean): void {
+  const svg = iconSvg(isMuted ? 'volumeX' : 'volume2', 16);
   document.querySelectorAll('.btn-sound-toggle').forEach((btn) => {
-    btn.textContent = isMuted ? '🔇' : '🔊';
+    btn.innerHTML = svg;
   });
 }
 
@@ -341,6 +282,7 @@ function toggleFullscreen(): void {
 
 // ================= Initialization & Routing =================
 window.addEventListener('load', () => {
+  hydrateShellIcons();
   renderProjectCards();
   updateSoundButtonIcons(sound.isMuted);
 
@@ -383,7 +325,6 @@ window.addEventListener('load', () => {
     }
   });
 
-  // Route based on initial URL hash (default: 3D World Globe)
   const hash = window.location.hash;
   if (hash.startsWith('#project=')) {
     const projId = hash.replace('#project=', '');

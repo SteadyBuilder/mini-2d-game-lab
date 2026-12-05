@@ -110,8 +110,6 @@ export function createStarfield(count = 2000): THREE.Points {
 
 export interface CapitalBeacon {
   group: THREE.Group;
-  pulseRing: THREE.Mesh;
-  pulseMaterial: THREE.MeshBasicMaterial;
   setPosition: (surfacePos: THREE.Vector3) => void;
   update: (elapsedSec: number) => void;
   dispose: () => void;
@@ -121,75 +119,69 @@ export function createCapitalBeacon(): CapitalBeacon {
   const group = new THREE.Group();
   group.visible = false;
 
-  const coreGeo = new THREE.SphereGeometry(0.014, 16, 16);
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const coreGeo = new THREE.SphereGeometry(0.013, 16, 16);
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xf7e3a1 });
   const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-  coreMesh.position.set(0, 0, 0.008);
+  coreMesh.position.set(0, 0, 0.007);
   group.add(coreMesh);
 
-  const stemGeo = new THREE.CylinderGeometry(0.0022, 0.004, 0.055, 8);
+  const stemGeo = new THREE.CylinderGeometry(0.002, 0.0032, 0.048, 8);
   stemGeo.rotateX(Math.PI / 2);
   const stemMat = new THREE.MeshBasicMaterial({
-    color: 0xfbbf24,
+    color: 0xe0a83a,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
   });
   const stemMesh = new THREE.Mesh(stemGeo, stemMat);
-  stemMesh.position.set(0, 0, 0.028);
+  stemMesh.position.set(0, 0, 0.024);
   group.add(stemMesh);
 
-  const ringGeo = new THREE.RingGeometry(0.018, 0.026, 32);
-  const pulseMaterial = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.85,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const pulseRing = new THREE.Mesh(ringGeo, pulseMaterial);
-  pulseRing.position.set(0, 0, 0.006);
-  group.add(pulseRing);
-
-  const staticRingGeo = new THREE.RingGeometry(0.015, 0.019, 32);
-  const staticRingMat = new THREE.MeshBasicMaterial({
-    color: 0xfbbf24,
+  const innerRingGeo = new THREE.RingGeometry(0.017, 0.021, 36);
+  const innerRingMat = new THREE.MeshBasicMaterial({
+    color: 0xe0a83a,
     transparent: true,
     opacity: 0.95,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const staticRing = new THREE.Mesh(staticRingGeo, staticRingMat);
-  staticRing.position.set(0, 0, 0.005);
-  group.add(staticRing);
+  const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+  innerRing.position.set(0, 0, 0.005);
+  group.add(innerRing);
+
+  const outerRingGeo = new THREE.RingGeometry(0.031, 0.0335, 48);
+  const outerRingMat = new THREE.MeshBasicMaterial({
+    color: 0xededef,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+  outerRing.position.set(0, 0, 0.004);
+  group.add(outerRing);
 
   const zAxis = new THREE.Vector3(0, 0, 1);
 
   return {
     group,
-    pulseRing,
-    pulseMaterial,
     setPosition(surfacePos: THREE.Vector3) {
       group.position.copy(surfacePos);
       const normal = surfacePos.clone().normalize();
       group.quaternion.setFromUnitVectors(zAxis, normal);
       group.visible = true;
     },
-    update(elapsedSec: number) {
-      if (!group.visible) return;
-      const cycle = (elapsedSec * 0.9) % 1;
-      const scale = 1 + cycle * 2.1;
-      pulseRing.scale.set(scale, scale, 1);
-      pulseMaterial.opacity = (1 - cycle) * 0.8;
+    update() {
+      // Static architectural reticle — no idle looping ping motion
     },
     dispose() {
       coreGeo.dispose();
       coreMat.dispose();
       stemGeo.dispose();
       stemMat.dispose();
-      ringGeo.dispose();
-      pulseMaterial.dispose();
-      staticRingGeo.dispose();
-      staticRingMat.dispose();
+      innerRingGeo.dispose();
+      innerRingMat.dispose();
+      outerRingGeo.dispose();
+      outerRingMat.dispose();
     },
   };
 }

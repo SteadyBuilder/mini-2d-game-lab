@@ -32,28 +32,28 @@ function buildCountryRowButton(country: CountryInfo, className: string): HTMLBut
   btn.className = className;
 
   const left = document.createElement('div');
-  left.className = 'globe-search-item-left';
+  left.className = 'globe-row-left';
 
   const flag = document.createElement('span');
-  flag.className = 'globe-search-flag';
+  flag.className = 'globe-row-flag';
   flag.textContent = country.flag;
 
   const names = document.createElement('div');
-  names.className = 'globe-search-names';
+  names.className = 'globe-row-names';
 
   const ko = document.createElement('span');
-  ko.className = 'globe-search-ko';
+  ko.className = 'globe-row-ko';
   ko.textContent = country.nameKo;
 
   const en = document.createElement('span');
-  en.className = 'globe-search-en';
+  en.className = 'globe-row-en';
   en.textContent = country.nameEn;
 
   names.append(ko, en);
   left.append(flag, names);
 
   const cap = document.createElement('span');
-  cap.className = 'globe-search-cap';
+  cap.className = 'globe-row-cap';
   cap.textContent = country.capitalKo;
 
   btn.append(left, cap);
@@ -79,9 +79,10 @@ export function createGlobeView(
 
   const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
   const searchInput = q<HTMLInputElement>('#globe-search-input');
+  const searchKbd = q<HTMLElement>('#globe-search-kbd');
   const searchClear = q<HTMLButtonElement>('#globe-search-clear');
   const searchResults = q<HTMLElement>('#globe-search-results');
-  const continentPillsEl = q<HTMLElement>('#globe-continent-pills');
+  const continentTrackEl = q<HTMLElement>('#globe-continent-pills');
   const directoryEl = q<HTMLElement>('#globe-directory');
   const directoryTitleEl = q<HTMLElement>('#globe-directory-title');
   const directoryCountEl = q<HTMLElement>('#globe-directory-count');
@@ -93,7 +94,6 @@ export function createGlobeView(
   const cardNameEnEl = q<HTMLElement>('#globe-card-name-en');
   const cardCapitalKoEl = q<HTMLElement>('#globe-card-capital-ko');
   const cardCapitalEnEl = q<HTMLElement>('#globe-card-capital-en');
-  const cardDotEl = q<HTMLElement>('#globe-card-dot');
   const cardContinentEl = q<HTMLElement>('#globe-card-continent');
   const cardIsoEl = q<HTMLElement>('#globe-card-iso');
   const cardCoordsEl = q<HTMLElement>('#globe-card-coords');
@@ -113,7 +113,7 @@ export function createGlobeView(
     const list = filterCountries('', activeContinent);
     const meta = getContinentMeta(activeContinent);
     directoryTitleEl.textContent =
-      activeContinent === 'all' ? '전체 국가 목록' : `${meta.labelKo} 국가 목록`;
+      activeContinent === 'all' ? '전체 국가' : `${meta.labelKo}`;
     directoryCountEl.textContent = `${list.length}개국`;
 
     const frag = document.createDocumentFragment();
@@ -134,8 +134,11 @@ export function createGlobeView(
 
   function renderSearchDropdown(query: string): void {
     const trimmed = query.trim();
-    searchClear.classList.toggle('visible', trimmed.length > 0);
-    if (!trimmed) {
+    const hasQuery = trimmed.length > 0;
+    searchClear.classList.toggle('visible', hasQuery);
+    searchKbd.classList.toggle('hidden', hasQuery);
+
+    if (!hasQuery) {
       searchResults.classList.remove('open');
       latestSearchMatches = [];
       return;
@@ -161,6 +164,7 @@ export function createGlobeView(
   function selectFromSearch(country: CountryInfo): void {
     searchInput.value = '';
     searchClear.classList.remove('visible');
+    searchKbd.classList.remove('hidden');
     searchResults.classList.remove('open');
     searchInput.blur();
     callbacks.onSelectFromUi(country);
@@ -175,7 +179,11 @@ export function createGlobeView(
 
   searchInput.addEventListener('input', () => renderSearchDropdown(searchInput.value));
   searchInput.addEventListener('focus', () => {
+    searchKbd.classList.add('hidden');
     if (searchInput.value.trim()) renderSearchDropdown(searchInput.value);
+  });
+  searchInput.addEventListener('blur', () => {
+    if (!searchInput.value.trim()) searchKbd.classList.remove('hidden');
   });
   searchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && latestSearchMatches.length > 0) {
@@ -201,12 +209,26 @@ export function createGlobeView(
   };
   document.addEventListener('click', onDocumentClick);
 
-  continentPillsEl.querySelectorAll<HTMLButtonElement>('.globe-continent-pill').forEach((btn) => {
+  const onShortcutKey = (e: KeyboardEvent) => {
+    if (root.classList.contains('hidden')) return;
+    if (
+      e.key === '/' &&
+      document.activeElement !== searchInput &&
+      !(document.activeElement instanceof HTMLInputElement) &&
+      !(document.activeElement instanceof HTMLTextAreaElement)
+    ) {
+      e.preventDefault();
+      searchInput.focus();
+    }
+  };
+  window.addEventListener('keydown', onShortcutKey);
+
+  continentTrackEl.querySelectorAll<HTMLButtonElement>('.globe-continent-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       const continent = (btn.dataset.continent ?? 'all') as ContinentFilter;
       activeContinent = continent;
-      continentPillsEl
-        .querySelectorAll('.globe-continent-pill')
+      continentTrackEl
+        .querySelectorAll('.globe-continent-tab')
         .forEach((p) => p.classList.toggle('active', p === btn));
       callbacks.onContinentChange(continent);
       if (directoryOpen) renderDirectory();
@@ -244,10 +266,9 @@ export function createGlobeView(
       cardNameEnEl.textContent = country.nameEn;
       cardCapitalKoEl.textContent = country.capitalKo;
       cardCapitalEnEl.textContent = country.capitalEn;
-      cardDotEl.style.background = contMeta.accent;
-      cardContinentEl.textContent = `${contMeta.labelKo} (${contMeta.labelEn})`;
-      cardIsoEl.textContent = `· ${country.iso2}`;
-      cardCoordsEl.textContent = formatCoordinates(country.lat, country.lon);
+      cardContinentEl.textContent = contMeta.labelKo;
+      cardIsoEl.textContent = country.iso2;
+      cardCoordsEl.textContent = formatCoordinates(country.lat, country.lon).replace(', ', ' · ');
 
       pinLabelEl.textContent = '';
       const flagSpan = document.createElement('span');
@@ -255,10 +276,10 @@ export function createGlobeView(
       const nameSpan = document.createElement('span');
       nameSpan.textContent = country.nameKo;
       const sepSpan = document.createElement('span');
-      sepSpan.textContent = '·';
-      sepSpan.style.opacity = '0.5';
+      sepSpan.className = 'globe-pin-sep';
+      sepSpan.textContent = '/';
       const capSpan = document.createElement('span');
-      capSpan.className = 'globe-pin-label-cap';
+      capSpan.className = 'globe-pin-cap';
       capSpan.textContent = country.capitalKo;
       pinLabelEl.append(flagSpan, nameSpan, sepSpan, capSpan);
 
@@ -281,13 +302,14 @@ export function createGlobeView(
         return;
       }
       pinLabelEl.style.display = 'inline-flex';
-      pinLabelEl.style.transform = `translate3d(${Math.round(pos.x)}px, ${Math.round(pos.y - 26)}px, 0) translate(-50%, -100%)`;
+      pinLabelEl.style.transform = `translate3d(${Math.round(pos.x)}px, ${Math.round(pos.y - 24)}px, 0) translate(-50%, -100%)`;
     },
     setAutoRotateActive(enabled: boolean) {
       spinBtn.classList.toggle('active', enabled);
     },
     dispose() {
       document.removeEventListener('click', onDocumentClick);
+      window.removeEventListener('keydown', onShortcutKey);
       root.innerHTML = '';
     },
   };
